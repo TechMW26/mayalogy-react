@@ -5,6 +5,7 @@ import vm from 'node:vm';
 
 const funnelPath = new URL('../public/js/funnel.js', import.meta.url);
 const onboardingPath = new URL('../public/js/onboarding.js', import.meta.url);
+const utilsPath = new URL('../public/js/utils.js', import.meta.url);
 const numerologyPath = new URL('../public/js/numerology.js', import.meta.url);
 
 test('pre-login journey limits questions and avoids manufactured certainty', async () => {
@@ -28,6 +29,37 @@ test('onboarding keeps surname optional and validates a real non-future date', a
   assert.doesNotMatch(source, /Please enter your last name/);
   assert.match(source, /date\.getFullYear\(\) >= 1900/);
   assert.match(source, /date <= new Date\(\)/);
+});
+
+test('onboarding date and time use in-house scroll spindles', async () => {
+  const source = await readFile(onboardingPath, 'utf8');
+  assert.doesNotMatch(source, /<input type="(?:date|time)"/);
+  assert.match(source, /_renderSpindlePicker\('date'/);
+  assert.match(source, /_renderSpindlePicker\('time'/);
+  assert.match(source, /data-field="\$\{field\}"/);
+  assert.match(source, /maya-spindle__option/);
+  assert.match(source, /window\.AudioContext \|\| window\.webkitAudioContext/);
+  assert.match(source, /now\.getFullYear\(\)/);
+  assert.match(source, /now\.getHours\(\)/);
+  assert.match(source, /translate3d\(0, \$\{correctionY\.toFixed\(2\)\}px, \$\{depth\.toFixed\(2\)\}px\) rotateX/);
+  assert.match(source, /Math\.cos\(radians\)/);
+  assert.doesNotMatch(source, /getBoundingClientRect\(\)\.height \|\| 44/);
+  assert.match(source, /getPropertyValue\('--spindle-row'\)/);
+});
+
+test('guide cards stay still and unlock voice preview on the first gesture', async () => {
+  const onboarding = await readFile(onboardingPath, 'utf8');
+  const utils = await readFile(utilsPath, 'utf8');
+
+  assert.match(onboarding, /Who would you feel most comfortable talking to\?/);
+  assert.match(onboarding, /Continue with \$\{label\}/);
+  assert.match(utils, /Listen to \$\{guideName\}/);
+  assert.doesNotMatch(utils, /ring\.innerHTML\s*=/);
+  assert.match(utils, /pointerdown[^\n]+unlockAudio\(\)/);
+  assert.match(utils, /touchstart[^\n]+unlockAudio\(\)/);
+  assert.match(utils, /e\.preventDefault\(\); e\.stopPropagation\(\)/);
+  assert.match(utils, /resumeContext\?\.\(\)/);
+  assert.match(utils, /await voice\.speakFallback\?\.\(/);
 });
 
 test('numerology uses normalized letters and rejects invalid inputs', async () => {

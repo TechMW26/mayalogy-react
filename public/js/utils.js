@@ -1019,9 +1019,8 @@ window.MayaUtils = MayaUtils;
 })();
 
 /**
- * MAYA / Moksh guide cards: a slow-turning ring of graha dots around the avatar,
- * a short line about each guide's style and three topic chips. Names show in Hindi
- * in Hindi mode. Works on the cards onboarding.js renders; nothing else changes.
+ * MAYA / Moksh guide cards: a short line about each guide's style and three topic
+ * chips. Names show in Hindi in Hindi mode. Works on the cards onboarding.js renders.
  */
 (function installGuideCardExtras() {
     if (typeof document === 'undefined' || window.__mayaGuideCardExtras) return;
@@ -1036,11 +1035,11 @@ window.MayaUtils = MayaUtils;
     const COPY = {
         female: {
             hi: { name: '\u092e\u093e\u092f\u093e', line: '\u0926\u093f\u0932 \u0915\u0940 \u092c\u093e\u0924, \u0928\u0930\u092e\u0940 \u0938\u0947', chips: ['\u092d\u093e\u0935\u0928\u093e\u090f\u0901', '\u0930\u093f\u0936\u094d\u0924\u0947', '\u0905\u0902\u0924\u0930\u094d\u091c\u094d\u091e\u093e\u0928'] },
-            en: { name: 'Maya', line: 'Gentle, heart-first guidance', chips: ['Emotions', 'Relationships', 'Intuition'] }
+            en: { name: 'Maya', line: 'Warm, conversational and intuitive', chips: ['Emotions', 'Relationships', 'Intuition'] }
         },
         male: {
             hi: { name: '\u092e\u094b\u0915\u094d\u0937', line: '\u0938\u0940\u0927\u0940 \u092c\u093e\u0924, \u0938\u093e\u092b\u093c \u0930\u093e\u0938\u094d\u0924\u093e', chips: ['\u0915\u0930\u093f\u092f\u0930', '\u0915\u0930\u094d\u092e', '\u0909\u092a\u093e\u092f'] },
-            en: { name: 'Moksh', line: 'Straight talk, clear path', chips: ['Career', 'Karma', 'Remedies'] }
+            en: { name: 'Moksh', line: 'Calm, practical and direct', chips: ['Career', 'Karma', 'Remedies'] }
         }
     };
     const enhance = (slide) => {
@@ -1050,14 +1049,7 @@ window.MayaUtils = MayaUtils;
         const c = COPY[kind][isHindi() ? 'hi' : 'en'];
         const name = slide.querySelector('.gc-name');
         if (name) name.textContent = c.name;
-        const avatar = slide.querySelector('.gc-avatar');
-        if (avatar && !avatar.querySelector('.gc-orbit-ring')) {
-            const ring = document.createElement('span');
-            ring.className = 'gc-orbit-ring';
-            ring.setAttribute('aria-hidden', 'true');
-            ring.innerHTML = '<i></i><i></i><i></i><i></i><i></i>';
-            avatar.appendChild(ring);
-        }
+        slide.querySelectorAll('.gc-orbit-ring').forEach((ring) => ring.remove());
         const bottom = slide.querySelector('.gc-content-bottom');
         if (bottom && !bottom.querySelector('.gc-chips')) {
             const line = document.createElement('p');
@@ -1080,7 +1072,7 @@ window.MayaUtils = MayaUtils;
 })();
 
 /**
- * "Hear the voice" button on the MAYA / Moksh cards: plays a short sample in that
+ * Voice-preview button on the MAYA / Moksh cards: plays a short sample in that
  * guide's own voice, so people choose by hearing, not guessing. The saved guide
  * choice is not changed by listening.
  */
@@ -1106,12 +1098,28 @@ window.MayaUtils = MayaUtils;
     // One sample at a time. Saved state is restored only when the last sample ends.
     let runId = 0;
     let saved = null;
+    const setButtonState = (btn, playing) => {
+        if (!btn) return;
+        btn.classList.toggle('is-playing', playing);
+        btn.setAttribute('aria-pressed', String(playing));
+        const label = btn.querySelector('.gc-voice-label');
+        if (label) label.textContent = playing ? btn.dataset.playingLabel : btn.dataset.idleLabel;
+    };
+    const unlockAudio = () => {
+        const voice = window.MayaVoice;
+        if (!voice) return;
+        try { voice.initAudioContext?.(); } catch (_e) { /* optional */ }
+        try {
+            const resumed = voice.resumeContext?.();
+            resumed?.catch?.(() => { /* a later gesture can retry */ });
+        } catch (_e) { /* optional */ }
+    };
     const stopAll = (voice) => {
         try { voice?.stop?.(); } catch (_e) { /* ignore */ }
         try { window.speechSynthesis?.cancel?.(); } catch (_e) { /* ignore */ }
     };
     const restore = (voice) => {
-        document.querySelectorAll('.gc-voice-btn.is-playing').forEach((b) => b.classList.remove('is-playing'));
+        document.querySelectorAll('.gc-voice-btn.is-playing').forEach((b) => setButtonState(b, false));
         if (!saved || !voice) return;
         // If the user already picked a guide, keep that pick.
         voice.agentGender = window.MayaOnboarding?.userData?.agentGender || saved.gender;
@@ -1140,18 +1148,20 @@ window.MayaUtils = MayaUtils;
         if (!saved) {
             // New users start muted; a tap here is a clear ask to hear it.
             saved = { gender: voice.agentGender, muted: !!voice.isMuted, fallback: voice.speakFallback };
-            // Only the guide's real voice: no robotic browser voice during the sample.
-            voice.speakFallback = () => Promise.resolve();
         }
-        document.querySelectorAll('.gc-voice-btn.is-playing').forEach((b) => b.classList.remove('is-playing'));
-        btn.classList.add('is-playing');
+        document.querySelectorAll('.gc-voice-btn.is-playing').forEach((b) => setButtonState(b, false));
+        setButtonState(btn, true);
         try {
             stopAll(voice);
+            unlockAudio();
             voice.isMuted = false;
             voice.agentGender = kind === 'male' ? 'male' : 'female';
             voice.preferredVoiceId = null;
-            await voice.speak(SAMPLE[kind][hi ? 'hi' : 'en']);
-        } catch (_e) { /* sample is optional */ }
+            await voice.speak(SAMPLE[kind][hi ? 'hi' : 'en'], null, { urgentStart: true });
+        } catch (_e) {
+            // Keep the preview useful when the network voice is unavailable.
+            try { await voice.speakFallback?.(SAMPLE[kind][hi ? 'hi' : 'en']); } catch (_fallbackError) { /* optional */ }
+        }
         finally {
             if (myRun === runId) restore(voice);
         }
@@ -1165,11 +1175,16 @@ window.MayaUtils = MayaUtils;
         btn.type = 'button';
         btn.className = 'gc-voice-btn';
         btn.setAttribute('data-keep-voice', '');
-        btn.innerHTML = `<span class="gc-voice-icon" aria-hidden="true">&#9654;</span> ${isHindi() ? '\u0906\u0935\u093e\u091c\u093c \u0938\u0941\u0928\u0947\u0902' : 'Hear the voice'}`;
+        const guideName = kind === 'male' ? (isHindi() ? '\u092e\u094b\u0915\u094d\u0937' : 'Moksh') : (isHindi() ? '\u092e\u093e\u092f\u093e' : 'Maya');
+        btn.dataset.idleLabel = isHindi() ? `${guideName} \u0915\u0940 \u0906\u0935\u093e\u091c\u093c \u0938\u0941\u0928\u0947\u0902` : `Listen to ${guideName}`;
+        btn.dataset.playingLabel = isHindi() ? '\u0906\u0935\u093e\u091c\u093c \u091a\u0932 \u0930\u0939\u0940 \u0939\u0948\u2026' : `Playing ${guideName}\u2026`;
+        btn.setAttribute('aria-pressed', 'false');
+        btn.innerHTML = `<span class="gc-voice-icon" aria-hidden="true">&#9654;</span><span class="gc-voice-label">${btn.dataset.idleLabel}</span>`;
         // Phones: the card listens to touchend (select guide) and the slider to touchstart
         // (swipe), so the button must keep its touches to itself.
         let touched = 0;
-        btn.addEventListener('touchstart', (e) => { e.stopPropagation(); }, { passive: true });
+        btn.addEventListener('pointerdown', (e) => { e.stopPropagation(); unlockAudio(); });
+        btn.addEventListener('touchstart', (e) => { e.stopPropagation(); unlockAudio(); }, { passive: true });
         btn.addEventListener('touchend', (e) => {
             e.preventDefault(); e.stopPropagation();
             touched = Date.now();

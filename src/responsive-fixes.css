@@ -74,6 +74,48 @@ canvas {
     margin: 0.75rem 0 0 1rem;
 }
 
+/* Onboarding questions belong in the viewport's visual centre. The first and
+   last child auto margins below provide safe centering: they collapse before
+   content is clipped when a compact screen needs to scroll. */
+.onboarding-main:not([data-step="landing"]) {
+    position: relative;
+    min-height: 100vh;
+    min-height: 100dvh;
+    justify-content: flex-start !important;
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+}
+
+.onboarding-main:not([data-step="landing"]) > .onboarding-progress {
+    position: fixed;
+    top: max(1rem, env(safe-area-inset-top, 0px));
+    left: 50%;
+    z-index: 20;
+    width: max-content;
+    margin: 0;
+    transform: translateX(-50%);
+}
+
+.onboarding-main:not([data-step="landing"]) > .onboarding-content,
+.onboarding-main:not([data-step="landing"]) > #onboardingContent {
+    flex: 0 0 auto;
+    min-height: 100vh;
+    min-height: 100dvh;
+    justify-content: flex-start !important;
+    padding-top: max(5rem, calc(env(safe-area-inset-top, 0px) + 4rem)) !important;
+    padding-bottom: max(3rem, env(safe-area-inset-bottom, 0px)) !important;
+}
+
+.onboarding-main:not([data-step="landing"]) > .onboarding-content > :first-child,
+.onboarding-main:not([data-step="landing"]) > #onboardingContent > :first-child {
+    margin-top: auto !important;
+}
+
+.onboarding-main:not([data-step="landing"]) > .onboarding-content > :last-child,
+.onboarding-main:not([data-step="landing"]) > #onboardingContent > :last-child {
+    margin-bottom: auto !important;
+}
+
 /* 6. Onboarding: centre when it fits, scroll from top when it does not */
 .onboarding-main,
 .onboarding-content,
@@ -746,61 +788,119 @@ canvas {
     box-shadow: inset 0 0 18px rgba(120, 72, 20, .35);
 }
 
-/* 32. Guide cards (MAYA / Moksh): orbit ring round the avatar, tagline and topic chips. */
-.gc-avatar { position: relative; overflow: visible !important; }
-.gc-orbit-ring {
-    position: absolute;
-    inset: -14px;
-    border-radius: 50%;
-    border: 1px dashed rgba(240, 196, 110, .55);
-    animation: gcOrbit 18s linear infinite;
-    pointer-events: none;
+/* 32. Guide cards: large rustic portraits with a quiet, clean interface. */
+.gc-orbit-ring { display: none !important; }
+.gc-card {
+    width: clamp(280px, 29vw, 320px);
+    min-height: 530px;
+    padding: 1px;
+    overflow: hidden;
+    border: 1px solid rgba(216, 161, 81, .82);
+    border-radius: 24px;
+    background:
+        linear-gradient(115deg, rgba(255, 220, 151, .08), transparent 34%),
+        repeating-linear-gradient(102deg, rgba(118, 69, 31, .08) 0 1px, transparent 1px 12px),
+        linear-gradient(155deg, #25170f 0%, #120d0b 48%, #08080a 100%);
+    box-shadow: inset 0 0 0 4px rgba(75, 43, 20, .34), inset 0 0 34px rgba(189, 120, 48, .12), 0 18px 42px rgba(0, 0, 0, .42);
 }
-.gc-orbit-ring i {
-    position: absolute;
-    inset: 0;
-    color: #ffb347;
+.gc-card-inner { position: absolute; inset: 0; pointer-events: none; }
+.gc-border-outer,
+.gc-main-card { width: 100%; height: 100%; aspect-ratio: auto; border-radius: 23px; }
+.gc-main-card { border: 1px solid rgba(255, 220, 150, .2); }
+.gc-glow-1,
+.gc-glow-2 { display: none !important; }
+.gc-content { border-radius: 23px; }
+.gc-content-top {
+    height: auto;
+    flex: 1 1 auto;
+    justify-content: flex-start;
+    gap: .7rem;
+    padding: 1.25rem 1.25rem .65rem;
 }
-.gc-orbit-ring i::before {
-    content: '';
-    position: absolute;
-    top: -5px;
-    left: 50%;
-    width: 10px;
-    height: 10px;
-    margin-left: -5px;
-    border-radius: 50%;
-    background: currentColor;
-    box-shadow: 0 0 10px currentColor;
-}
-.gc-orbit-ring i:nth-child(2) { transform: rotate(72deg); color: #e8e8f0; }
-.gc-orbit-ring i:nth-child(3) { transform: rotate(144deg); color: #ff6b5b; }
-.gc-orbit-ring i:nth-child(4) { transform: rotate(216deg); color: #f5d06b; }
-.gc-orbit-ring i:nth-child(5) { transform: rotate(288deg); color: #b07cff; }
-.gc-orbit-ring i:nth-child(2)::before,
-.gc-orbit-ring i:nth-child(5)::before { width: 7px; height: 7px; margin-left: -3.5px; top: -3.5px; }
-@keyframes gcOrbit { to { transform: rotate(360deg); } }
-.gc-avatar img { animation: gcBreath 4.5s ease-in-out infinite; border-radius: 50%; }
-@keyframes gcBreath { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.12) drop-shadow(0 0 12px rgba(240, 190, 90, .45)); } }
-.gc-line { margin: .35rem 0 .55rem; font-size: .95rem; color: #f0dcb6; font-style: italic; text-align: center; }
-.gc-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: .4rem; }
-.gc-chip {
-    padding: .25rem .7rem;
+.gc-glass-badge {
+    padding: .42rem .8rem;
+    border: 1px solid rgba(222, 170, 92, .48);
     border-radius: 999px;
-    font-size: .8rem;
-    font-weight: 600;
-    color: #f6d08a;
-    border: 1px solid rgba(240, 196, 110, .55);
-    background: rgba(240, 196, 110, .08);
+    background: rgba(10, 8, 8, .62);
+    color: #e9c986;
+    font-size: .68rem;
+    letter-spacing: .1em;
 }
-.gc-slide[data-value="male"] .gc-chip { color: #b9cdf5; border-color: rgba(140, 170, 230, .55); background: rgba(120, 150, 220, .08); }
-.gc-slide[data-value="male"] .gc-orbit-ring { border-color: rgba(140, 170, 230, .5); animation-direction: reverse; }
-@media (min-width: 601px) and (max-height: 860px) {
-    .gc-chips { display: none; }
-    .gc-line { margin: .2rem 0 0; font-size: .82rem; }
+.gc-glass-badge::before { display: none; }
+.gc-avatar {
+    position: relative;
+    width: min(210px, 78%);
+    height: 224px;
+    overflow: hidden !important;
+    border: 1px solid rgba(245, 200, 119, .68);
+    border-radius: 18px;
+    background: #140d09;
+    box-shadow: inset 0 0 0 4px rgba(37, 20, 10, .62), 0 10px 24px rgba(0, 0, 0, .34);
+}
+.gc-avatar img {
+    width: 100%;
+    height: 100%;
+    border-radius: 17px;
+    object-fit: cover;
+    object-position: center 24%;
+    animation: none !important;
+    filter: saturate(.92) contrast(1.03);
+}
+.gc-slide[data-value="male"] .gc-avatar img { object-position: center 18%; }
+.gc-name { font-size: 2.1rem; line-height: 1; color: #f7e7c7; }
+.gc-divider { margin: 0 1.25rem; background: linear-gradient(90deg, transparent, rgba(225, 173, 91, .45), transparent); opacity: 1; }
+.gc-content-bottom {
+    flex: 0 0 auto;
+    min-height: 145px;
+    gap: .25rem;
+    padding: .7rem 1rem 1rem;
+    box-sizing: border-box;
+}
+.gc-desc { color: #c9b89b; font-size: .85rem; opacity: .9; }
+.gc-line { margin: .2rem 0 .45rem; font-size: .82rem; color: #e7d0a8; text-align: center; }
+.gc-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: .35rem; }
+.gc-chip {
+    padding: .2rem .55rem;
+    border-radius: 999px;
+    font-size: .68rem;
+    font-weight: 600;
+    color: #d9bc86;
+    border: 1px solid rgba(218, 166, 87, .32);
+    background: rgba(240, 196, 110, .055);
+}
+.gc-slide[data-value="male"] .gc-chip { color: #d9bc86; border-color: rgba(218, 166, 87, .32); background: rgba(240, 196, 110, .055); }
+.gc-slide:hover .gc-card,
+.gc-slide.is-active .gc-card { transform: translateY(-3px); box-shadow: inset 0 0 0 4px rgba(75, 43, 20, .34), inset 0 0 34px rgba(189, 120, 48, .12), 0 22px 46px rgba(0, 0, 0, .5); }
+@media (min-width: 601px) and (max-height: 800px) {
+    #onboardingContent[data-step="agentGender"] .onboarding-question { margin-bottom: .5rem !important; }
+    #onboardingContent[data-step="agentGender"] .gc-slider-viewport { padding-top: .25rem; }
+    #onboardingContent[data-step="agentGender"] .gc-card { width: 285px; min-height: 425px; }
+    #onboardingContent[data-step="agentGender"] .gc-content-top { padding: .8rem 1rem .45rem; gap: .4rem; }
+    #onboardingContent[data-step="agentGender"] .gc-avatar { width: 178px; height: 182px; }
+    #onboardingContent[data-step="agentGender"] .gc-name { font-size: 1.8rem; }
+    #onboardingContent[data-step="agentGender"] .gc-content-bottom { min-height: 118px; padding: .45rem .8rem .65rem; }
+    #onboardingContent[data-step="agentGender"] .gc-line { display: none; }
+}
+@media (max-width: 600px) {
+    #onboardingContent[data-step="agentGender"] .gc-card {
+        width: min(88vw, 330px) !important;
+        max-width: min(88vw, 330px) !important;
+        min-width: 0 !important;
+        min-height: 350px;
+        height: clamp(350px, 62dvh, 485px);
+    }
+    #onboardingContent[data-step="agentGender"] .gc-content-top { padding: .8rem .9rem .45rem !important; gap: .45rem !important; }
+    #onboardingContent[data-step="agentGender"] .gc-avatar {
+        width: min(200px, 66vw) !important;
+        height: clamp(145px, 27dvh, 218px) !important;
+    }
+    #onboardingContent[data-step="agentGender"] .gc-name { font-size: clamp(1.7rem, 5.5vh, 2.25rem) !important; }
+    #onboardingContent[data-step="agentGender"] .gc-content-bottom { min-height: 112px; padding: .5rem .8rem .7rem; }
+    #onboardingContent[data-step="agentGender"] .gc-line { display: none; }
+    #onboardingContent[data-step="agentGender"] .gc-chip { font-size: .64rem; }
 }
 @media (prefers-reduced-motion: reduce) {
-    .gc-orbit-ring, .gc-avatar img { animation: none !important; }
+    .gc-card { transition: none !important; }
 }
 
 /* 33. Guided kundli reading: the row MAYA is talking about lights up; rows are tappable. */
@@ -812,17 +912,17 @@ canvas {
 }
 .kundli-planet-table tbody tr.is-active td:first-child { box-shadow: inset 3px 0 0 #f0c46f; }
 
-/* 34. "Hear the voice" button on the guide cards. */
+/* 34. First-tap voice preview on the guide cards. */
 .gc-voice-btn {
     display: inline-flex;
     align-items: center;
     gap: .45rem;
-    margin: 0 auto .5rem;
-    padding: .42rem 1rem;
+    margin: 0 auto .25rem;
+    padding: .48rem .95rem;
     border-radius: 999px;
     border: 1px solid rgba(240, 196, 110, .8);
-    background: linear-gradient(135deg, rgba(243, 207, 122, .18), rgba(201, 139, 53, .12));
-    color: #f6d08a;
+    background: rgba(21, 14, 10, .74);
+    color: #edcf94;
     font-weight: 700;
     font-size: .9rem;
     cursor: pointer;
@@ -834,8 +934,8 @@ canvas {
 .gc-voice-btn.is-playing { background: linear-gradient(135deg, #f3cf7a, #c98b35); color: #2a1606; }
 .gc-voice-btn.is-playing .gc-voice-icon { animation: gcVoicePulse .8s ease-in-out infinite; }
 @keyframes gcVoicePulse { 50% { transform: scale(1.35); } }
-.gc-slide[data-value="male"] .gc-voice-btn { border-color: rgba(140, 170, 230, .8); color: #c7d7f7; background: rgba(120, 150, 220, .12); }
-.gc-slide[data-value="male"] .gc-voice-btn.is-playing { background: linear-gradient(135deg, #b9cdf5, #6b8cce); color: #0d1428; }
+.gc-slide[data-value="male"] .gc-voice-btn { border-color: rgba(240, 196, 110, .8); color: #edcf94; background: rgba(21, 14, 10, .74); }
+.gc-slide[data-value="male"] .gc-voice-btn.is-playing { background: linear-gradient(135deg, #f3cf7a, #c98b35); color: #2a1606; }
 @media (min-width: 601px) and (max-height: 860px) {
     .gc-line { display: none; }
     .gc-voice-btn { margin-bottom: .3rem; padding: .32rem .85rem; font-size: .82rem; }

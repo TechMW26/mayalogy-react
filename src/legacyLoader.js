@@ -1,4 +1,4 @@
-const BUILD_STAMP = '20261112-env-sync-v3';
+const BUILD_STAMP = '20261202-3d-spindle';
 
 const SCRIPT_SOURCES = [
   { src: 'https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js', optional: true },

@@ -22580,3 +22580,247 @@ body.guest-mode #onboardingContent {
     -webkit-overflow-scrolling: touch;
     touch-action: pan-y;
 }
+
+/* Keep each onboarding question in the visual centre of the page.
+   Progress remains a top-level control and does not push the question upward. */
+.onboarding-main:not([data-step="landing"]) {
+    position: relative;
+    min-height: 100vh;
+    min-height: 100dvh;
+    padding-top: 0;
+    padding-bottom: 0;
+}
+
+.onboarding-main:not([data-step="landing"]) > .onboarding-progress {
+    position: absolute;
+    top: max(1rem, env(safe-area-inset-top, 0px));
+    left: 50%;
+    z-index: 20;
+    width: max-content;
+    margin: 0;
+    transform: translateX(-50%);
+}
+
+.onboarding-main:not([data-step="landing"]) > .onboarding-content,
+.onboarding-main:not([data-step="landing"]) > #onboardingContent {
+    flex: 0 0 auto;
+    min-height: 100vh;
+    min-height: 100dvh;
+    justify-content: center;
+    justify-content: safe center;
+    padding-top: max(5rem, calc(env(safe-area-inset-top, 0px) + 4rem));
+    padding-bottom: max(3rem, env(safe-area-inset-bottom, 0px));
+}
+
+@media (max-height: 620px) {
+    .onboarding-main:not([data-step="landing"]) > .onboarding-content,
+    .onboarding-main:not([data-step="landing"]) > #onboardingContent {
+        justify-content: flex-start;
+    }
+}
+
+/* In-house date and time spindle pickers. No native date/time UI is used. */
+.maya-spindle-picker {
+    --spindle-row: 48px;
+    --spindle-height: 180px;
+    --spindle-radius: 84px;
+    --spindle-angle-step: 31;
+    width: min(100%, 620px);
+    margin: 0 auto;
+    color: #f6dfb2;
+}
+
+.maya-spindle-picker__frame {
+    position: relative;
+    padding: 14px 16px 16px;
+    border: 1px solid rgba(222, 157, 64, 0.72);
+    border-radius: 22px;
+    background:
+        repeating-linear-gradient(96deg, rgba(255, 218, 148, 0.035) 0 1px, transparent 1px 11px),
+        linear-gradient(90deg, rgba(72, 38, 18, 0.92), rgba(137, 78, 30, 0.46) 18%, rgba(33, 17, 11, 0.94) 50%, rgba(137, 78, 30, 0.46) 82%, rgba(72, 38, 18, 0.92)),
+        linear-gradient(180deg, rgba(88, 46, 21, 0.98), rgba(20, 12, 12, 0.98));
+    box-shadow:
+        inset 0 1px 0 rgba(255, 226, 164, 0.2),
+        inset 0 0 0 4px rgba(44, 22, 10, 0.4),
+        inset 0 -14px 28px rgba(0, 0, 0, 0.42),
+        0 18px 40px rgba(0, 0, 0, 0.34);
+}
+
+.maya-spindle-picker__columns {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.maya-spindle-column {
+    position: relative;
+    min-width: 0;
+}
+
+.maya-spindle-column__label {
+    display: block;
+    margin-bottom: 8px;
+    color: rgba(255, 210, 130, 0.82);
+    font-size: 0.67rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-align: center;
+}
+
+.maya-spindle__window {
+    position: relative;
+    height: var(--spindle-height);
+    overflow: hidden;
+    border: 1px solid rgba(255, 201, 107, 0.42);
+    border-radius: 16px / 42px;
+    background:
+        radial-gradient(ellipse at 50% -15%, rgba(255, 215, 142, 0.2), transparent 48%),
+        radial-gradient(ellipse at 50% 115%, rgba(116, 61, 24, 0.34), transparent 48%),
+        repeating-linear-gradient(94deg, rgba(255, 224, 165, 0.028) 0 1px, transparent 1px 8px),
+        #100b0a;
+    box-shadow:
+        inset 0 14px 28px rgba(0, 0, 0, 0.58),
+        inset 0 -14px 28px rgba(0, 0, 0, 0.7),
+        inset 8px 0 18px rgba(121, 67, 29, 0.16),
+        inset -8px 0 18px rgba(121, 67, 29, 0.16),
+        0 0 0 3px rgba(36, 18, 9, 0.58);
+    perspective: 440px;
+    perspective-origin: 50% 50%;
+}
+
+.maya-spindle__window::before {
+    content: '';
+    position: absolute;
+    z-index: 2;
+    top: calc(50% - (var(--spindle-row) / 2));
+    right: 4px;
+    left: 4px;
+    height: var(--spindle-row);
+    border-top: 1px solid rgba(255, 207, 119, 0.82);
+    border-bottom: 1px solid rgba(255, 207, 119, 0.82);
+    border-radius: 8px;
+    background: linear-gradient(90deg, rgba(89, 47, 20, 0.1), rgba(238, 171, 67, 0.18), rgba(89, 47, 20, 0.1));
+    box-shadow: inset 0 1px rgba(255, 232, 186, 0.08), 0 0 12px rgba(216, 142, 44, 0.1);
+    pointer-events: none;
+}
+
+.maya-spindle__window::after {
+    content: '';
+    position: absolute;
+    z-index: 3;
+    inset: 0;
+    background:
+        linear-gradient(180deg, rgba(5, 3, 3, 0.96), rgba(8, 5, 4, 0.58) 22%, transparent 42%, transparent 58%, rgba(8, 5, 4, 0.62) 78%, rgba(5, 3, 3, 0.97)),
+        linear-gradient(90deg, rgba(0, 0, 0, 0.36), transparent 18%, transparent 82%, rgba(0, 0, 0, 0.36));
+    pointer-events: none;
+}
+
+.maya-spindle {
+    --spindle-radius: 84px;
+    --spindle-angle-step: 31;
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    height: 100%;
+    overflow-x: hidden;
+    overflow-y: auto;
+    scroll-snap-type: y mandatory;
+    scrollbar-width: none;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
+    transform-style: preserve-3d;
+}
+
+.maya-spindle::-webkit-scrollbar {
+    display: none;
+}
+
+.maya-spindle:focus-visible {
+    outline: 2px solid rgba(255, 210, 122, 0.72);
+    outline-offset: -3px;
+    border-radius: 13px;
+}
+
+.maya-spindle__track {
+    padding-block: calc((var(--spindle-height) - var(--spindle-row)) / 2);
+    transform-style: preserve-3d;
+}
+
+.maya-spindle__option {
+    display: flex;
+    width: 100%;
+    height: var(--spindle-row);
+    align-items: center;
+    justify-content: center;
+    padding: 0 4px;
+    scroll-snap-align: center;
+    border: 0;
+    background: transparent;
+    color: rgba(231, 209, 173, 0.46);
+    font-family: 'Poppins', sans-serif;
+    font-size: clamp(0.94rem, 3.5vw, 1.16rem);
+    font-weight: 500;
+    line-height: 1;
+    backface-visibility: hidden;
+    transform-style: preserve-3d;
+    transform-origin: 50% 50%;
+    will-change: transform, opacity;
+    transition: color 0.12s ease, text-shadow 0.12s ease;
+}
+
+.maya-spindle__option.is-selected,
+.maya-spindle__option[aria-selected="true"] {
+    color: #ffe2a5;
+    font-weight: 700;
+    opacity: 1;
+    text-shadow: 0 0 14px rgba(229, 167, 70, 0.35);
+}
+
+.maya-spindle-column[data-field="year"] .maya-spindle__option {
+    font-size: clamp(0.88rem, 3.2vw, 1.08rem);
+}
+
+.maya-spindle-picker__value {
+    min-height: 1.4em;
+    margin: 10px 0 0 !important;
+    color: #f3c977 !important;
+    font-size: 0.9rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    text-align: center;
+}
+
+.maya-spindle-picker__hint {
+    margin: 4px 0 0 !important;
+    color: rgba(238, 225, 203, 0.58) !important;
+    font-size: 0.72rem;
+    text-align: center;
+}
+
+@media (max-width: 420px), (max-height: 620px) {
+    .maya-spindle-picker {
+        --spindle-row: 42px;
+        --spindle-height: 154px;
+        --spindle-radius: 72px;
+    }
+
+    .maya-spindle-picker__frame {
+        padding: 9px;
+        border-radius: 18px;
+    }
+
+    .maya-spindle-picker__columns {
+        gap: 6px;
+    }
+
+    .maya-spindle { --spindle-radius: 72px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .maya-spindle,
+    .maya-spindle__option {
+        scroll-behavior: auto !important;
+        transition: none !important;
+    }
+}

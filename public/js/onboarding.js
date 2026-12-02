@@ -172,8 +172,8 @@ const MayaOnboarding = {
         },
         {
             id: 'agentGender',
-            question: "Choose the guide whose voice feels more natural to you.",
-            questionHi: "उस मार्गदर्शक को चुनिए जिसकी आवाज आपको सहज लगे।",
+            question: "Who would you feel most comfortable talking to?",
+            questionHi: "आप किससे बात करने में सबसे सहज महसूस करेंगे?",
             field: 'agentGender',
             type: 'agentSelect',
             options: [
@@ -641,6 +641,297 @@ const MayaOnboarding = {
         }
     },
 
+    _renderSpindlePicker(kind, rawValue = '', inputId = 'onboardingInput') {
+        const now = new Date();
+        const pad = (value) => String(value).padStart(2, '0');
+        const isHindi = this.isHindiUI();
+        const monthNames = isHindi
+            ? ['जन', 'फ़र', 'मार्च', 'अप्रै', 'मई', 'जून', 'जुल', 'अग', 'सित', 'अक्ट', 'नव', 'दिस']
+            : ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+        const column = (field, label, values, selected) => `
+            <div class="maya-spindle-column" data-field="${field}">
+                <span class="maya-spindle-column__label">${label}</span>
+                <div class="maya-spindle__window">
+                    <div class="maya-spindle" tabindex="0" role="listbox" aria-label="${label}" data-field="${field}" data-selected="${selected}">
+                        <div class="maya-spindle__track">
+                            ${values.map((item) => `
+                                <button type="button" class="maya-spindle__option" role="option" data-value="${item.value}" aria-selected="${String(item.value) === String(selected) ? 'true' : 'false'}">
+                                    ${item.label}
+                                </button>
+                            `).join('')}
+                        </div>
+                    </div>
+                </div>
+            </div>`;
+
+        let value = rawValue;
+        let columns = '';
+        let animate = false;
+
+        if (kind === 'date') {
+            const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(rawValue || '');
+            const parsed = match ? new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3])) : null;
+            const validMatch = Boolean(match
+                && Number(match[1]) >= 1900
+                && parsed.getFullYear() === Number(match[1])
+                && parsed.getMonth() === Number(match[2]) - 1
+                && parsed.getDate() === Number(match[3])
+                && parsed <= now);
+            const year = validMatch ? Number(match[1]) : now.getFullYear();
+            const month = validMatch ? Number(match[2]) : now.getMonth() + 1;
+            const day = validMatch ? Number(match[3]) : now.getDate();
+            animate = !validMatch;
+            value = `${year}-${pad(month)}-${pad(day)}`;
+            const years = Array.from({ length: now.getFullYear() - 1899 }, (_, index) => {
+                const item = 1900 + index;
+                return { value: item, label: item };
+            });
+            const months = monthNames.map((label, index) => ({ value: index + 1, label }));
+            const days = Array.from({ length: 31 }, (_, index) => ({ value: index + 1, label: pad(index + 1) }));
+            columns = [
+                column('day', isHindi ? 'दिन' : 'DAY', days, day),
+                column('month', isHindi ? 'माह' : 'MONTH', months, month),
+                column('year', isHindi ? 'वर्ष' : 'YEAR', years, year)
+            ].join('');
+        } else {
+            const match = /^(\d{1,2}):(\d{2})$/.exec(rawValue && rawValue !== 'unknown' ? rawValue : '');
+            const validMatch = Boolean(match && Number(match[1]) <= 23 && Number(match[2]) <= 59);
+            const hour24 = validMatch ? Number(match[1]) : now.getHours();
+            const minute = validMatch ? Number(match[2]) : now.getMinutes();
+            const hour = hour24 % 12 || 12;
+            const period = hour24 < 12 ? 'AM' : 'PM';
+            animate = !validMatch;
+            value = `${pad(hour24)}:${pad(minute)}`;
+            const hours = Array.from({ length: 12 }, (_, index) => ({ value: index + 1, label: pad(index + 1) }));
+            const minutes = Array.from({ length: 60 }, (_, index) => ({ value: index, label: pad(index) }));
+            const periods = [{ value: 'AM', label: 'AM' }, { value: 'PM', label: 'PM' }];
+            columns = [
+                column('hour', isHindi ? 'घंटा' : 'HOUR', hours, hour),
+                column('minute', isHindi ? 'मिनट' : 'MINUTE', minutes, minute),
+                column('period', isHindi ? 'समय' : 'AM / PM', periods, period)
+            ].join('');
+        }
+
+        return `
+            <div class="maya-spindle-picker maya-spindle-picker--${kind}" data-picker-kind="${kind}" data-intro="${animate ? '1' : '0'}">
+                <input type="hidden" id="${inputId}" value="${value}">
+                <div class="maya-spindle-picker__frame" role="group" aria-label="${kind === 'date' ? (isHindi ? 'जन्म तिथि' : 'Date of birth') : (isHindi ? 'जन्म समय' : 'Birth time')}">
+                    <div class="maya-spindle-picker__columns">${columns}</div>
+                </div>
+                <p class="maya-spindle-picker__value" aria-live="polite"></p>
+                <p class="maya-spindle-picker__hint">${isHindi ? 'ऊपर या नीचे घुमाकर चुनें' : 'Spin each column up or down to choose'}</p>
+            </div>`;
+    },
+
+    _primeSpindleAudio() {
+        const AudioContextCtor = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextCtor) return null;
+        if (!this._spindleAudioContext) this._spindleAudioContext = new AudioContextCtor();
+        if (this._spindleAudioContext.state === 'suspended') {
+            this._spindleAudioContext.resume().catch(() => { /* sound remains optional */ });
+        }
+        return this._spindleAudioContext;
+    },
+
+    _playSpindleTick() {
+        const context = this._primeSpindleAudio();
+        if (!context || context.state !== 'running') return;
+        const now = context.currentTime;
+        if (this._lastSpindleTick && now - this._lastSpindleTick < 0.035) return;
+        this._lastSpindleTick = now;
+
+        const oscillator = context.createOscillator();
+        const filter = context.createBiquadFilter();
+        const gain = context.createGain();
+        oscillator.type = 'triangle';
+        oscillator.frequency.setValueAtTime(185, now);
+        oscillator.frequency.exponentialRampToValueAtTime(92, now + 0.028);
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(950, now);
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.exponentialRampToValueAtTime(0.022, now + 0.003);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.035);
+        oscillator.connect(filter).connect(gain).connect(context.destination);
+        oscillator.start(now);
+        oscillator.stop(now + 0.04);
+    },
+
+    _wireSpindlePickers(root = document) {
+        root.querySelectorAll?.('.maya-spindle-picker:not([data-ready="1"])').forEach((picker) => {
+            picker.dataset.ready = '1';
+            const input = picker.querySelector('input[type="hidden"]');
+            const wheels = Array.from(picker.querySelectorAll('.maya-spindle'));
+            const output = picker.querySelector('.maya-spindle-picker__value');
+            const state = Object.fromEntries(wheels.map((wheel) => [wheel.dataset.field, wheel.dataset.selected]));
+            const timers = [];
+            let userHasInteracted = false;
+
+            const daysInMonth = () => new Date(Number(state.year), Number(state.month), 0).getDate();
+            const pad = (value) => String(value).padStart(2, '0');
+            const optionHeight = (wheel) => Number.parseFloat(getComputedStyle(wheel).getPropertyValue('--spindle-row'))
+                || wheel.querySelector('.maya-spindle__option')?.offsetHeight
+                || 44;
+            const options = (wheel) => Array.from(wheel.querySelectorAll('.maya-spindle__option'));
+            const indexForValue = (wheel, value) => Math.max(0, options(wheel).findIndex((option) => option.dataset.value === String(value)));
+            const renderWheel = (wheel) => {
+                const row = optionHeight(wheel);
+                const position = wheel.scrollTop / row;
+                const radius = Number.parseFloat(getComputedStyle(wheel).getPropertyValue('--spindle-radius')) || 82;
+                const angleStep = Number.parseFloat(getComputedStyle(wheel).getPropertyValue('--spindle-angle-step')) || 31;
+
+                options(wheel).forEach((option, optionIndex) => {
+                    const distance = optionIndex - position;
+                    const angle = distance * angleStep;
+                    const radians = angle * Math.PI / 180;
+                    const linearY = distance * row;
+                    const arcY = Math.sin(radians) * radius;
+                    const correctionY = arcY - linearY;
+                    const depth = (Math.cos(radians) - 1) * radius;
+                    const visible = Math.abs(angle) < 92;
+                    const scale = 1 + Math.max(0, 1 - Math.abs(distance)) * 0.08;
+
+                    option.style.transform = `translate3d(0, ${correctionY.toFixed(2)}px, ${depth.toFixed(2)}px) rotateX(${(-angle).toFixed(2)}deg) scale(${scale.toFixed(3)})`;
+                    option.style.opacity = visible ? String(Math.max(0.16, Math.cos(radians) * 0.9)) : '0';
+                    option.style.visibility = visible ? 'visible' : 'hidden';
+                    option.style.zIndex = String(Math.max(1, 100 - Math.round(Math.abs(distance) * 10)));
+                    option.style.pointerEvents = Math.abs(distance) <= 2.6 ? 'auto' : 'none';
+                });
+            };
+
+            const paint = (wheel, index) => {
+                const items = options(wheel);
+                items.forEach((option, optionIndex) => {
+                    const active = optionIndex === index;
+                    option.classList.toggle('is-selected', active);
+                    option.setAttribute('aria-selected', active ? 'true' : 'false');
+                });
+            };
+
+            const sync = () => {
+                if (picker.dataset.pickerKind === 'date') {
+                    const maxDay = daysInMonth();
+                    if (Number(state.day) > maxDay) {
+                        state.day = String(maxDay);
+                        const dayWheel = picker.querySelector('.maya-spindle[data-field="day"]');
+                        const nextIndex = indexForValue(dayWheel, maxDay);
+                        dayWheel.scrollTo({ top: nextIndex * optionHeight(dayWheel), behavior: 'smooth' });
+                        paint(dayWheel, nextIndex);
+                    }
+                    input.value = `${state.year}-${pad(state.month)}-${pad(state.day)}`;
+                    const date = new Date(Number(state.year), Number(state.month) - 1, Number(state.day));
+                    output.textContent = new Intl.DateTimeFormat(this.isHindiUI() ? 'hi-IN' : 'en-IN', {
+                        day: 'numeric', month: 'long', year: 'numeric'
+                    }).format(date);
+                } else {
+                    const hour = Number(state.hour) % 12;
+                    const hour24 = state.period === 'PM' ? hour + 12 : hour;
+                    input.value = `${pad(hour24)}:${pad(state.minute)}`;
+                    output.textContent = `${pad(state.hour)}:${pad(state.minute)} ${state.period}`;
+                }
+                input.dispatchEvent(new Event('input', { bubbles: true }));
+                input.dispatchEvent(new Event('change', { bubbles: true }));
+            };
+
+            const commitIndex = (wheel, index, playSound = false) => {
+                const items = options(wheel);
+                const nextIndex = Math.max(0, Math.min(index, items.length - 1));
+                const item = items[nextIndex];
+                if (!item) return;
+                const changed = state[wheel.dataset.field] !== item.dataset.value;
+                state[wheel.dataset.field] = item.dataset.value;
+                wheel.dataset.selected = item.dataset.value;
+                paint(wheel, nextIndex);
+                sync();
+                if (changed && playSound) this._playSpindleTick();
+            };
+
+            wheels.forEach((wheel) => {
+                const targetIndex = indexForValue(wheel, wheel.dataset.selected);
+                wheel.scrollTop = targetIndex * optionHeight(wheel);
+                paint(wheel, targetIndex);
+                renderWheel(wheel);
+                let frame = 0;
+
+                wheel.addEventListener('scroll', () => {
+                    cancelAnimationFrame(frame);
+                    frame = requestAnimationFrame(() => {
+                        const nextIndex = Math.round(wheel.scrollTop / optionHeight(wheel));
+                        renderWheel(wheel);
+                        paint(wheel, nextIndex);
+                        if (picker.dataset.programmatic !== '1') commitIndex(wheel, nextIndex, userHasInteracted);
+                    });
+                }, { passive: true });
+
+                const beginInteraction = () => {
+                    userHasInteracted = true;
+                    picker.dataset.programmatic = '0';
+                    timers.splice(0).forEach((timer) => clearTimeout(timer));
+                    this._primeSpindleAudio();
+                };
+                wheel.addEventListener('pointerdown', beginInteraction, { passive: true });
+                wheel.addEventListener('touchstart', beginInteraction, { passive: true });
+                wheel.addEventListener('wheel', beginInteraction, { passive: true });
+
+                wheel.addEventListener('keydown', (event) => {
+                    const current = Math.round(wheel.scrollTop / optionHeight(wheel));
+                    let next = current;
+                    if (event.key === 'ArrowDown' || event.key === 'ArrowRight') next += 1;
+                    else if (event.key === 'ArrowUp' || event.key === 'ArrowLeft') next -= 1;
+                    else if (event.key === 'PageDown') next += 3;
+                    else if (event.key === 'PageUp') next -= 3;
+                    else if (event.key === 'Home') next = 0;
+                    else if (event.key === 'End') next = options(wheel).length - 1;
+                    else return;
+                    event.preventDefault();
+                    beginInteraction();
+                    next = Math.max(0, Math.min(next, options(wheel).length - 1));
+                    wheel.scrollTo({ top: next * optionHeight(wheel), behavior: 'smooth' });
+                    commitIndex(wheel, next, true);
+                });
+
+                options(wheel).forEach((option, index) => {
+                    option.addEventListener('click', () => {
+                        beginInteraction();
+                        wheel.scrollTo({ top: index * optionHeight(wheel), behavior: 'smooth' });
+                        commitIndex(wheel, index, true);
+                    });
+                });
+            });
+
+            sync();
+
+            const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+            if (picker.dataset.intro === '1' && !reduceMotion) {
+                picker.dataset.programmatic = '1';
+                wheels.forEach((wheel, wheelIndex) => {
+                    const target = indexForValue(wheel, wheel.dataset.selected);
+                    const distance = Math.min(7, Math.max(1, options(wheel).length - 1));
+                    const start = target >= distance ? target - distance : Math.min(options(wheel).length - 1, target + distance);
+                    wheel.scrollTop = start * optionHeight(wheel);
+                    paint(wheel, start);
+                        renderWheel(wheel);
+                    timers.push(setTimeout(() => {
+                        if (picker.dataset.programmatic !== '1') return;
+                        wheel.scrollTo({ top: target * optionHeight(wheel), behavior: 'smooth' });
+                    }, 130 + wheelIndex * 150));
+                });
+                timers.push(setTimeout(() => {
+                    if (picker.dataset.programmatic !== '1') return;
+                    picker.dataset.programmatic = '0';
+                    wheels.forEach((wheel) => {
+                        const target = indexForValue(wheel, wheel.dataset.selected);
+                        wheel.scrollTop = target * optionHeight(wheel);
+                        commitIndex(wheel, target, false);
+                        renderWheel(wheel);
+                    });
+                }, 1050));
+            } else {
+                picker.dataset.programmatic = '0';
+            }
+        });
+    },
+
     /**
      * Show question with input
      */
@@ -709,19 +1000,12 @@ const MayaOnboarding = {
                 break;
 
             case 'date':
-                inputHtml = `
-                    <input type="date" 
-                           class="form-control form-control-lg onboarding-input" 
-                           id="onboardingInput"
-                           max="${new Date().toISOString().split('T')[0]}">
-                `;
+                inputHtml = this._renderSpindlePicker('date', this.userData[step.field] || '', 'onboardingInput');
                 break;
 
             case 'time':
                 inputHtml = `
-                    <input type="time" 
-                           class="form-control form-control-lg onboarding-input" 
-                           id="onboardingInput">
+                    ${this._renderSpindlePicker('time', this.userData[step.field] || '', 'onboardingInput')}
                     ${step.showUnknown ? `
                         <button type="button" class="btn btn-link mt-2 text-muted" id="unknownTimeBtn">
                             ${this.t('unknownBirthTime')}
@@ -770,7 +1054,7 @@ const MayaOnboarding = {
                                     </div>
                                     <div class="gc-content">
                                         <div class="gc-content-top">
-                                            <div class="gc-glass-badge">${this.isHindiUI() ? 'महिला मार्गदर्शक' : 'Female Guide'}</div>
+                                            <div class="gc-glass-badge">${this.isHindiUI() ? 'सहज और संवेदनशील' : 'Warm & Intuitive'}</div>
                                             <div class="gc-avatar">
                                                 <img src="images/maya-guide.png" alt="Maya" draggable="false"/>
                                             </div>
@@ -778,7 +1062,7 @@ const MayaOnboarding = {
                                         </div>
                                         <hr class="gc-divider"/>
                                         <div class="gc-content-bottom">
-                                            <p class="gc-desc">${this.isHindiUI() ? 'आपकी दिव्य मार्गदर्शक' : 'Your divine guide'}</p>
+                                            <p class="gc-desc">${this.isHindiUI() ? 'नरम, समझदार और सहज मार्गदर्शन' : 'Gentle, thoughtful guidance'}</p>
                                         </div>
                                     </div>
                                 </div>
@@ -796,7 +1080,7 @@ const MayaOnboarding = {
                                     </div>
                                     <div class="gc-content">
                                         <div class="gc-content-top">
-                                            <div class="gc-glass-badge">${this.isHindiUI() ? 'पुरुष मार्गदर्शक' : 'Male Guide'}</div>
+                                            <div class="gc-glass-badge">${this.isHindiUI() ? 'शांत और स्पष्ट' : 'Calm & Grounded'}</div>
                                             <div class="gc-avatar">
                                                 <img src="images/moksh-guide.png" alt="Moksh" draggable="false"/>
                                             </div>
@@ -804,7 +1088,7 @@ const MayaOnboarding = {
                                         </div>
                                         <hr class="gc-divider"/>
                                         <div class="gc-content-bottom">
-                                            <p class="gc-desc">${this.isHindiUI() ? 'आपके वैदिक मार्गदर्शक' : 'Your vedic guide'}</p>
+                                            <p class="gc-desc">${this.isHindiUI() ? 'सीधा, स्थिर और स्पष्ट मार्गदर्शन' : 'Clear, grounded guidance'}</p>
                                         </div>
                                     </div>
                                 </div>
@@ -816,7 +1100,7 @@ const MayaOnboarding = {
                             <span class="gc-dot" data-index="1"></span>
                         </div>
                         <button type="button" class="gc-choose-btn" id="gcChooseBtn">
-                            ${this.isHindiUI() ? 'इन्हें चुनें' : 'Choose'}
+                            ${this.isHindiUI() ? 'माया के साथ आगे बढ़ें' : 'Continue with Maya'}
                         </button>
                     </div>
                 `;
@@ -862,6 +1146,8 @@ const MayaOnboarding = {
      * Attach event listeners
      */
     attachEventListeners(step) {
+        this._wireSpindlePickers(document.getElementById('onboardingContent'));
+
         // Next button
         const nextBtn = document.getElementById('nextStepBtn');
         if (nextBtn) {
@@ -876,7 +1162,7 @@ const MayaOnboarding = {
 
         // Enter key on input
         const input = document.getElementById('onboardingInput');
-        if (input) {
+        if (input && input.type !== 'hidden') {
             input.addEventListener('keypress', (e) => {
                 if (e.key === 'Enter') {
                     this.handleNext(step);
@@ -953,16 +1239,16 @@ const MayaOnboarding = {
 
             const gcChooseLabel = (slide) => {
                 if (!slide) {
-                    return this.isHindiUI() ? 'इन्हें चुनें' : 'Choose';
+                    return this.isHindiUI() ? 'आगे बढ़ें' : 'Continue';
                 }
 
                 const option = step.options?.find((entry) => entry.value === slide.dataset.value);
                 if (!option) {
-                    return this.isHindiUI() ? 'इन्हें चुनें' : 'Choose';
+                    return this.isHindiUI() ? 'आगे बढ़ें' : 'Continue';
                 }
 
                 const label = this.isHindiUI() ? (option.labelHi || option.label) : (option.label || option.labelHi);
-                return this.isHindiUI() ? `${label} चुनें` : `Choose ${label}`;
+                return this.isHindiUI() ? `${label} के साथ आगे बढ़ें` : `Continue with ${label}`;
             };
 
             const gcRefreshUI = () => {
@@ -1643,14 +1929,10 @@ const MayaOnboarding = {
                     </button>`).join('')}</div>`;
             }
             case 'birthDate':
-                return `
-                    <input type="date" id="plf-birthDate" class="form-control form-control-lg"
-                        value="${ud.birthDate || ''}" max="${new Date().toISOString().slice(0, 10)}">
-                `;
+                return this._renderSpindlePicker('date', ud.birthDate || '', 'plf-birthDate');
             case 'birthTime':
                 return `
-                    <input type="time" id="plf-birthTime" class="form-control form-control-lg"
-                        value="${ud.birthTime && ud.birthTime !== 'unknown' ? ud.birthTime : ''}">
+                    ${this._renderSpindlePicker('time', ud.birthTime && ud.birthTime !== 'unknown' ? ud.birthTime : '', 'plf-birthTime')}
                     <button type="button" class="btn btn-link mt-2 p-0" id="plf-unknownTime">
                         ${isHindi ? 'मुझे अपना जन्म समय नहीं पता' : "I don't know my birth time"}
                     </button>
@@ -1692,6 +1974,8 @@ const MayaOnboarding = {
     },
 
     _wirePostLoginStep(stepKey, isHindi) {
+        this._wireSpindlePickers(document.getElementById('plf-step-body'));
+
         // Choice-button steps: clicking sets value and auto-advances after a short pause.
         document.querySelectorAll('#plf-step-body .plf-choice').forEach((btn) => {
             btn.addEventListener('click', () => {
@@ -1726,7 +2010,7 @@ const MayaOnboarding = {
         }
 
         // Enter-to-advance for text/date/time inputs.
-        const inputs = Array.from(document.querySelectorAll('#plf-step-body input'));
+        const inputs = Array.from(document.querySelectorAll('#plf-step-body input:not([type="hidden"])'));
         if (inputs.length) {
             setTimeout(() => inputs[0].focus(), 120);
             inputs.forEach((inp) => {
