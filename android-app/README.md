@@ -25,7 +25,8 @@ The app requests the following permissions as needed:
 | `ACCESS_FINE_LOCATION` | Vastu location analysis |
 | `ACCESS_COARSE_LOCATION` | Fallback location |
 | `CAMERA` | Room scanning for Vastu |
-| `READ_MEDIA_IMAGES` | Gallery access |
+
+Photos are selected through Android's system document picker, so the app does not request broad photo, video, or storage access.
 
 ## Setup
 

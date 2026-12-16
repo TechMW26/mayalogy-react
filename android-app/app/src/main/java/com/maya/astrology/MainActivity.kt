@@ -41,7 +41,7 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMainBinding
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
-    private var cameraPhotoPath: String? = null
+    private var cameraPhotoUri: Uri? = null
     
     // Permission request codes
     private lateinit var locationPermissionLauncher: ActivityResultLauncher<Array<String>>
@@ -139,20 +139,21 @@ class MainActivity : AppCompatActivity() {
         ) { result ->
             if (result.resultCode == Activity.RESULT_OK) {
                 val data = result.data
-                var results: Array<Uri>? = null
-                
-                // Check if result is from camera
-                if (data == null || data.data == null) {
-                    // Camera result
-                    cameraPhotoPath?.let { path ->
-                        results = arrayOf(Uri.parse(path))
-                    }
-                } else {
-                    // Gallery/file result
-                    data.data?.let { uri ->
-                        results = arrayOf(uri)
+                val selectedUris = mutableListOf<Uri>()
+
+                data?.clipData?.let { clipData ->
+                    for (index in 0 until clipData.itemCount) {
+                        selectedUris.add(clipData.getItemAt(index).uri)
                     }
                 }
+                data?.data?.let(selectedUris::add)
+
+                // A camera capture returns no data intent because the output URI is supplied up front.
+                if (selectedUris.isEmpty()) {
+                    cameraPhotoUri?.let(selectedUris::add)
+                }
+
+                val results = selectedUris.takeIf { it.isNotEmpty() }?.toTypedArray()
                 
                 filePathCallback?.onReceiveValue(results)
             } else {
@@ -458,10 +459,6 @@ class MainActivity : AppCompatActivity() {
     private fun requestCameraPermission() {
         val permissions = mutableListOf(Manifest.permission.CAMERA)
         
-        if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.P) {
-            permissions.add(Manifest.permission.WRITE_EXTERNAL_STORAGE)
-        }
-        
         if (shouldShowRequestPermissionRationale(Manifest.permission.CAMERA)) {
             AlertDialog.Builder(this)
                 .setTitle("Camera Permission")
@@ -643,25 +640,30 @@ class MainActivity : AppCompatActivity() {
         if (captureEnabled && hasCameraPermission()) {
             val photoFile = createImageFile()
             photoFile?.let { file ->
-                cameraPhotoPath = "file:${file.absolutePath}"
                 val photoUri = FileProvider.getUriForFile(
                     this,
                     "${packageName}.fileprovider",
                     file
                 )
+                cameraPhotoUri = photoUri
                 
                 val cameraIntent = Intent(MediaStore.ACTION_IMAGE_CAPTURE).apply {
                     putExtra(MediaStore.EXTRA_OUTPUT, photoUri)
-                    addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
                 }
                 intents.add(cameraIntent)
             }
         }
         
         // Gallery intent
-        val galleryIntent = Intent(Intent.ACTION_GET_CONTENT).apply {
+        val galleryIntent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
             type = acceptTypes.firstOrNull() ?: "image/*"
+            putExtra(
+                Intent.EXTRA_ALLOW_MULTIPLE,
+                fileChooserParams?.mode == WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE
+            )
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         
         // Create chooser
